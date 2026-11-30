@@ -4,6 +4,8 @@ Windows app that uploads the videos in one folder to your YouTube channel throug
 
 ## Run it
 
+The program is `dist/YouTubeAutoUploader.exe`. Copy that file to your Windows 10 or Windows 11 PC. Python does not need to be installed.
+
 1. Install [Google Chrome](https://www.google.com/chrome/) if it is not already installed.
 2. Double-click `YouTubeAutoUploader.exe`.
 3. The first time, Windows may say the publisher is unknown. This copy is not code-signed. Choose **More info**, then **Run anyway**.
@@ -52,6 +54,8 @@ The **File** menu can open that folder.
 
 ## What was tested
 
-Automated checks cover folder scanning, title and description templates, the upload history, restart recovery, and the rule that a file is removed only after a confirmed publish. A local browser rehearsal runs the same upload steps Chrome uses: open the upload window, fill the title and description, set Private, and accept a result only when the page confirms it. Opening `https://studio.youtube.com/` was tested: it reaches Google's sign-in page and the app classifies that as "sign in required."
+`dist/YouTubeAutoUploader.exe` was built on a Windows machine and then run with Python removed from the path. Its built-in check passed all 12 items: folder scanning, title and description templates, deletion safety, restart recovery, upload rules, the browser driver packed inside the program, and the window.
 
-A real upload to your channel was not run from this build machine. That step needs you to sign in on your PC.
+The same checks also cover a local browser rehearsal of the upload steps: open the upload window, fill the title and description, set Private, and accept a result only when the page confirms it. Opening `https://studio.youtube.com/` reaches Google's sign-in page, and the app treats that as "sign in required."
+
+A real upload to your channel was not run. That step needs you to sign in on your PC.
