@@ -34,12 +34,22 @@ jobs:
         run: |
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           $env:QT_QPA_PLATFORM = "offscreen"
-          .\dist\YouTubeAutoUploader.exe --self-test
-          if ($LASTEXITCODE -ne 0) {
-            Get-Content .\selftest-report.txt
-            exit $LASTEXITCODE
+          Remove-Item .\selftest-report.txt, .\dist\selftest-report.txt -ErrorAction SilentlyContinue
+          # PowerShell 7 does not wait for a windowed program unless Start-Process -Wait is used.
+          $proc = Start-Process -FilePath (Resolve-Path .\dist\YouTubeAutoUploader.exe) `
+            -ArgumentList "--self-test" `
+            -WorkingDirectory (Get-Location).Path `
+            -Wait -PassThru
+          $report = @(".\selftest-report.txt", ".\dist\selftest-report.txt") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $report) {
+            Write-Error "YouTubeAutoUploader.exe did not write a self-test report (exit $($proc.ExitCode))."
+            exit 1
           }
-          Get-Content .\selftest-report.txt
+          Get-Content $report
+          $text = Get-Content $report -Raw
+          if ($proc.ExitCode -ne 0 -or $text -notmatch "0 failed") {
+            exit 1
+          }
 
       - uses: actions/upload-artifact@v4
         with:
