@@ -1,4 +1,4 @@
-"""Main application window."""
+"""Main application window – polished production UI."""
 
 from __future__ import annotations
 
@@ -12,8 +12,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QFrame,
-    QGridLayout,
-    QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -23,6 +21,8 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
+    QSplitter,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -40,7 +40,7 @@ from .styles import DARK_THEME
 log = get_logger()
 
 STATUS_COLORS = {
-    "Waiting": "#9AA0A6",
+    "Waiting": "#9AA3AF",
     "Uploading": "#8AB4F8",
     "Processing": "#FDD663",
     "Published": "#81C995",
@@ -51,9 +51,9 @@ STATUS_COLORS = {
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle(f"{__app_name__} v{__version__}")
-        self.resize(1180, 820)
-        self.setMinimumSize(960, 700)
+        self.setWindowTitle(f"{__app_name__}")
+        self.resize(1280, 860)
+        self.setMinimumSize(1020, 720)
 
         self.settings_store = SettingsStore()
         self.db = Database()
@@ -74,161 +74,262 @@ class MainWindow(QMainWindow):
         self._scan_timer.timeout.connect(self.refresh_queue)
         self._scan_timer.start()
 
-    # ------------------------------------------------------------------ UI
-    def _build_ui(self) -> None:
-        central = QWidget()
-        central.setObjectName("central")
-        self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(18, 18, 18, 18)
-        root.setSpacing(14)
+    # ------------------------------------------------------------------ UI builders
+    def _panel(self) -> QFrame:
+        frame = QFrame()
+        frame.setObjectName("panel")
+        return frame
 
-        # Header
-        header = QHBoxLayout()
-        title = QLabel(__app_name__)
-        title.setObjectName("appTitle")
-        header.addWidget(title)
-        header.addStretch()
-        self.live_status = QLabel("Idle")
-        self.live_status.setObjectName("statusLive")
-        header.addWidget(self.live_status)
-        root.addLayout(header)
-
-        # Stats row
-        stats = QHBoxLayout()
-        stats.setSpacing(12)
-        self.stat_total = self._make_stat_card("Total Videos", "0")
-        self.stat_uploaded = self._make_stat_card("Uploaded", "0")
-        self.stat_remaining = self._make_stat_card("Remaining", "0")
-        self.stat_failed = self._make_stat_card("Failed", "0")
-        for card in (self.stat_total, self.stat_uploaded, self.stat_remaining, self.stat_failed):
-            stats.addWidget(card)
-        root.addLayout(stats)
-
-        # Folder + progress
-        folder_box = QGroupBox("Video Folder")
-        fl = QVBoxLayout(folder_box)
-        row = QHBoxLayout()
-        self.folder_edit = QLineEdit()
-        self.folder_edit.setPlaceholderText(r"D:\movie\1\appaut")
-        self.browse_btn = QPushButton("Browse…")
-        self.refresh_btn = QPushButton("Refresh")
-        row.addWidget(self.folder_edit, 1)
-        row.addWidget(self.browse_btn)
-        row.addWidget(self.refresh_btn)
-        fl.addLayout(row)
-
-        prog_row = QHBoxLayout()
-        self.current_file_label = QLabel("Current: —")
-        self.progress_bar = QProgressBar()
-        self.progress_bar.setRange(0, 100)
-        self.progress_bar.setValue(0)
-        self.progress_detail = QLabel("")
-        self.progress_detail.setObjectName("statusLive")
-        fl.addWidget(self.current_file_label)
-        fl.addWidget(self.progress_bar)
-        fl.addWidget(self.progress_detail)
-        root.addWidget(folder_box)
-
-        # Title / Description
-        meta = QGroupBox("General Title & Description")
-        ml = QVBoxLayout(meta)
-        ml.addWidget(QLabel("General Title  (use {filename} for the video name)"))
-        self.title_edit = QLineEdit()
-        self.title_edit.setPlaceholderText("{filename}")
-        ml.addWidget(self.title_edit)
-        ml.addWidget(QLabel("General Description  (use {filename} as optional variable)"))
-        self.desc_edit = QPlainTextEdit()
-        self.desc_edit.setPlaceholderText("Description applied to every upload…")
-        self.desc_edit.setMinimumHeight(90)
-        ml.addWidget(self.desc_edit)
-
-        opts = QHBoxLayout()
-        self.visibility_combo = QComboBox()
-        self.visibility_combo.addItems(["public", "unlisted", "private"])
-        opts.addWidget(QLabel("Visibility:"))
-        opts.addWidget(self.visibility_combo)
-        self.auto_delete_cb = QCheckBox("Delete local file after verified publish")
-        self.auto_seq_cb = QCheckBox("Automatic sequential uploading")
-        opts.addWidget(self.auto_delete_cb)
-        opts.addWidget(self.auto_seq_cb)
-        opts.addStretch()
-        self.save_settings_btn = QPushButton("Save Settings")
-        opts.addWidget(self.save_settings_btn)
-        ml.addLayout(opts)
-        root.addWidget(meta)
-
-        # Controls
-        controls = QHBoxLayout()
-        self.start_btn = QPushButton("Start Upload")
-        self.start_btn.setObjectName("primary")
-        self.pause_btn = QPushButton("Pause")
-        self.resume_btn = QPushButton("Resume")
-        self.stop_btn = QPushButton("Stop")
-        self.stop_btn.setObjectName("danger")
-        self.next_btn = QPushButton("Upload Next Video")
-        self.studio_btn = QPushButton("Open YouTube Studio")
-        for b in (
-            self.start_btn,
-            self.pause_btn,
-            self.resume_btn,
-            self.stop_btn,
-            self.next_btn,
-            self.studio_btn,
-        ):
-            controls.addWidget(b)
-        controls.addStretch()
-        root.addLayout(controls)
-
-        # Queue table
-        queue_box = QGroupBox("Video Queue")
-        ql = QVBoxLayout(queue_box)
-        self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(
-            ["Filename", "Size", "Status", "Upload Date", "Error / URL"]
-        )
-        self.table.setAlternatingRowColors(True)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.table.verticalHeader().setVisible(False)
-        hdr = self.table.horizontalHeader()
-        hdr.setSectionResizeMode(0, QHeaderView.Stretch)
-        hdr.setSectionResizeMode(1, QHeaderView.ResizeToContents)
-        hdr.setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        hdr.setSectionResizeMode(3, QHeaderView.ResizeToContents)
-        hdr.setSectionResizeMode(4, QHeaderView.Stretch)
-        ql.addWidget(self.table)
-        root.addWidget(queue_box, 1)
-
-        # Log
-        log_box = QGroupBox("Logs")
-        ll = QVBoxLayout(log_box)
-        self.log_view = QPlainTextEdit()
-        self.log_view.setObjectName("logView")
-        self.log_view.setReadOnly(True)
-        self.log_view.setMaximumHeight(140)
-        ll.addWidget(self.log_view)
-        root.addWidget(log_box)
-
-    def _make_stat_card(self, label: str, value: str) -> QFrame:
+    def _make_stat(self, label: str, value: str) -> QFrame:
         card = QFrame()
-        card.setObjectName("card")
+        card.setObjectName("statCard")
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(4)
         val = QLabel(value)
         val.setObjectName("statValue")
-        val.setAlignment(Qt.AlignLeft)
-        lbl = QLabel(label)
+        lbl = QLabel(label.upper())
         lbl.setObjectName("statLabel")
         layout.addWidget(val)
         layout.addWidget(lbl)
         card.value_label = val  # type: ignore[attr-defined]
         return card
 
+    def _build_ui(self) -> None:
+        central = QWidget()
+        central.setObjectName("central")
+        self.setCentralWidget(central)
+        root = QVBoxLayout(central)
+        root.setContentsMargins(22, 20, 22, 18)
+        root.setSpacing(16)
+
+        root.addWidget(self._build_hero())
+
+        body = QSplitter(Qt.Horizontal)
+        body.setChildrenCollapsible(False)
+        body.addWidget(self._build_left_column())
+        body.addWidget(self._build_right_column())
+        body.setStretchFactor(0, 4)
+        body.setStretchFactor(1, 5)
+        body.setSizes([520, 700])
+        root.addWidget(body, 1)
+
+    def _build_hero(self) -> QWidget:
+        hero = QWidget()
+        hero.setObjectName("heroBand")
+        layout = QVBoxLayout(hero)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(14)
+
+        top = QHBoxLayout()
+        titles = QVBoxLayout()
+        titles.setSpacing(2)
+        mark = QLabel("YOUTUBE AUTO UPLOADER")
+        mark.setObjectName("brandMark")
+        name = QLabel("Studio Upload Desk")
+        name.setObjectName("appTitle")
+        sub = QLabel(
+            f"v{__version__}  ·  Upload from folder → YouTube Studio  ·  Safe delete after publish"
+        )
+        sub.setObjectName("appSubtitle")
+        titles.addWidget(mark)
+        titles.addWidget(name)
+        titles.addWidget(sub)
+        top.addLayout(titles, 1)
+        self.live_status = QLabel("●  Idle")
+        self.live_status.setObjectName("statusPill")
+        self.live_status.setAlignment(Qt.AlignCenter)
+        top.addWidget(self.live_status, 0, Qt.AlignTop)
+        layout.addLayout(top)
+
+        stats = QHBoxLayout()
+        stats.setSpacing(12)
+        self.stat_total = self._make_stat("Total", "0")
+        self.stat_uploaded = self._make_stat("Uploaded", "0")
+        self.stat_remaining = self._make_stat("Remaining", "0")
+        self.stat_failed = self._make_stat("Failed", "0")
+        for card in (
+            self.stat_total,
+            self.stat_uploaded,
+            self.stat_remaining,
+            self.stat_failed,
+        ):
+            stats.addWidget(card)
+        layout.addLayout(stats)
+
+        return hero
+
+    def _build_left_column(self) -> QWidget:
+        wrap = QWidget()
+        col = QVBoxLayout(wrap)
+        col.setContentsMargins(0, 0, 8, 0)
+        col.setSpacing(12)
+
+        # Folder
+        folder_panel = self._panel()
+        fl = QVBoxLayout(folder_panel)
+        fl.setContentsMargins(18, 16, 18, 16)
+        fl.setSpacing(10)
+        fl.addWidget(self._title("VIDEO FOLDER"))
+        row = QHBoxLayout()
+        self.folder_edit = QLineEdit()
+        self.folder_edit.setPlaceholderText(r"D:\movie\1\appaut")
+        self.browse_btn = QPushButton("Browse")
+        self.browse_btn.setObjectName("ghost")
+        self.refresh_btn = QPushButton("Refresh")
+        self.refresh_btn.setObjectName("ghost")
+        row.addWidget(self.folder_edit, 1)
+        row.addWidget(self.browse_btn)
+        row.addWidget(self.refresh_btn)
+        fl.addLayout(row)
+
+        self.current_file_label = QLabel("Current: —")
+        self.current_file_label.setObjectName("currentFile")
+        fl.addWidget(self.current_file_label)
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setRange(0, 100)
+        self.progress_bar.setValue(0)
+        self.progress_bar.setTextVisible(False)
+        fl.addWidget(self.progress_bar)
+        self.progress_detail = QLabel("Ready to upload")
+        self.progress_detail.setObjectName("progressText")
+        fl.addWidget(self.progress_detail)
+        col.addWidget(folder_panel)
+
+        # Title / description
+        meta = self._panel()
+        ml = QVBoxLayout(meta)
+        ml.setContentsMargins(18, 16, 18, 16)
+        ml.setSpacing(8)
+        ml.addWidget(self._title("TITLE & DESCRIPTION"))
+        ml.addWidget(self._field_label("General Title  ·  use {filename}"))
+        self.title_edit = QLineEdit()
+        self.title_edit.setPlaceholderText("{filename}")
+        ml.addWidget(self.title_edit)
+        ml.addWidget(self._field_label("General Description"))
+        self.desc_edit = QPlainTextEdit()
+        self.desc_edit.setPlaceholderText("Reusable description for every video…")
+        self.desc_edit.setMinimumHeight(110)
+        ml.addWidget(self.desc_edit)
+
+        opts = QHBoxLayout()
+        opts.setSpacing(12)
+        vis_wrap = QVBoxLayout()
+        vis_wrap.addWidget(self._field_label("Visibility"))
+        self.visibility_combo = QComboBox()
+        self.visibility_combo.addItems(["public", "unlisted", "private"])
+        vis_wrap.addWidget(self.visibility_combo)
+        opts.addLayout(vis_wrap, 1)
+        checks = QVBoxLayout()
+        checks.setSpacing(8)
+        self.auto_delete_cb = QCheckBox("Delete file after verified publish")
+        self.auto_seq_cb = QCheckBox("Automatic sequential uploading")
+        checks.addWidget(self.auto_delete_cb)
+        checks.addWidget(self.auto_seq_cb)
+        opts.addLayout(checks, 2)
+        ml.addLayout(opts)
+        col.addWidget(meta, 1)
+
+        # Controls
+        controls = self._panel()
+        cl = QVBoxLayout(controls)
+        cl.setContentsMargins(18, 16, 18, 16)
+        cl.setSpacing(10)
+        cl.addWidget(self._title("CONTROLS"))
+
+        self.start_btn = QPushButton("Start Upload")
+        self.start_btn.setObjectName("primary")
+        self.start_btn.setMinimumHeight(44)
+        cl.addWidget(self.start_btn)
+
+        row2 = QHBoxLayout()
+        self.next_btn = QPushButton("Upload Next")
+        self.studio_btn = QPushButton("Open Studio")
+        self.studio_btn.setObjectName("ghost")
+        row2.addWidget(self.next_btn)
+        row2.addWidget(self.studio_btn)
+        cl.addLayout(row2)
+
+        row3 = QHBoxLayout()
+        self.pause_btn = QPushButton("Pause")
+        self.pause_btn.setObjectName("ghost")
+        self.resume_btn = QPushButton("Resume")
+        self.resume_btn.setObjectName("ghost")
+        self.stop_btn = QPushButton("Stop")
+        self.stop_btn.setObjectName("danger")
+        row3.addWidget(self.pause_btn)
+        row3.addWidget(self.resume_btn)
+        row3.addWidget(self.stop_btn)
+        cl.addLayout(row3)
+        col.addWidget(controls)
+
+        return wrap
+
+    def _build_right_column(self) -> QWidget:
+        wrap = QWidget()
+        col = QVBoxLayout(wrap)
+        col.setContentsMargins(8, 0, 0, 0)
+        col.setSpacing(12)
+
+        queue = self._panel()
+        ql = QVBoxLayout(queue)
+        ql.setContentsMargins(18, 16, 18, 16)
+        ql.setSpacing(10)
+        head = QHBoxLayout()
+        head.addWidget(self._title("VIDEO QUEUE"))
+        head.addStretch()
+        self.queue_hint = QLabel("Waiting files upload first")
+        self.queue_hint.setObjectName("progressText")
+        head.addWidget(self.queue_hint)
+        ql.addLayout(head)
+
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels(
+            ["FILENAME", "SIZE", "STATUS", "DATE", "DETAILS"]
+        )
+        self.table.setAlternatingRowColors(True)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setShowGrid(False)
+        self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(40)
+        hdr = self.table.horizontalHeader()
+        hdr.setSectionResizeMode(0, QHeaderView.Stretch)
+        hdr.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        hdr.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        hdr.setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        hdr.setSectionResizeMode(4, QHeaderView.Stretch)
+        ql.addWidget(self.table, 1)
+        col.addWidget(queue, 3)
+
+        logs = self._panel()
+        ll = QVBoxLayout(logs)
+        ll.setContentsMargins(18, 14, 18, 14)
+        ll.setSpacing(8)
+        ll.addWidget(self._title("ACTIVITY LOG"))
+        self.log_view = QPlainTextEdit()
+        self.log_view.setObjectName("logView")
+        self.log_view.setReadOnly(True)
+        self.log_view.setMaximumHeight(150)
+        self.log_view.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        ll.addWidget(self.log_view)
+        col.addWidget(logs, 0)
+
+        return wrap
+
+    def _title(self, text: str) -> QLabel:
+        lbl = QLabel(text)
+        lbl.setObjectName("panelTitle")
+        return lbl
+
+    def _field_label(self, text: str) -> QLabel:
+        lbl = QLabel(text)
+        lbl.setObjectName("fieldLabel")
+        return lbl
+
     def _connect_signals(self) -> None:
         self.browse_btn.clicked.connect(self._browse_folder)
         self.refresh_btn.clicked.connect(self.refresh_queue)
-        self.save_settings_btn.clicked.connect(self._save_settings)
         self.start_btn.clicked.connect(self._on_start)
         self.pause_btn.clicked.connect(self._on_pause)
         self.resume_btn.clicked.connect(self._on_resume)
@@ -243,10 +344,9 @@ class MainWindow(QMainWindow):
         self.worker.finished_one.connect(self._on_finished_one)
         self.worker.log_line.connect(self._append_log)
 
-        # Auto-save title/desc shortly after edits
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
-        self._save_timer.setInterval(800)
+        self._save_timer.setInterval(700)
         self._save_timer.timeout.connect(self._save_settings)
         self.title_edit.textChanged.connect(lambda: self._save_timer.start())
         self.desc_edit.textChanged.connect(lambda: self._save_timer.start())
@@ -296,6 +396,7 @@ class MainWindow(QMainWindow):
         self.stat_uploaded.value_label.setText(str(result.published))  # type: ignore[attr-defined]
         self.stat_remaining.value_label.setText(str(result.waiting))  # type: ignore[attr-defined]
         self.stat_failed.value_label.setText(str(result.failed))  # type: ignore[attr-defined]
+        self.queue_hint.setText(f"{result.waiting} waiting · {result.published} published")
 
         self.table.setRowCount(0)
         for rec in result.videos:
@@ -365,7 +466,7 @@ class MainWindow(QMainWindow):
         self.worker.request_stop()
         self._append_log("INFO", "Stop requested")
         self._set_busy(False)
-        self.live_status.setText("Stopping…")
+        self.live_status.setText("●  Stopping…")
 
     @Slot()
     def _on_studio(self) -> None:
@@ -381,7 +482,7 @@ class MainWindow(QMainWindow):
 
     @Slot(str)
     def _on_status(self, text: str) -> None:
-        self.live_status.setText(text)
+        self.live_status.setText(f"●  {text}")
         if text.startswith("Uploading:"):
             self.current_file_label.setText(text)
         if text in ("Idle", "Queue empty – done", "Stopped after failure", "Paused"):
@@ -395,11 +496,11 @@ class MainWindow(QMainWindow):
         box.setIcon(QMessageBox.Information)
         box.setText(message)
         box.setInformativeText(
-            "Complete the action in the Chrome window, then click Resume.\n"
-            "Your Google password is never requested or stored by this app."
+            "Finish the step in Chrome, then click Resume.\n"
+            "This app never asks for or stores your Google password."
         )
         resume = box.addButton("Resume", QMessageBox.AcceptRole)
-        cancel = box.addButton("Cancel", QMessageBox.RejectRole)
+        box.addButton("Cancel", QMessageBox.RejectRole)
         box.exec()
         self.worker.answer_manual(box.clickedButton() is resume)
 
@@ -413,7 +514,6 @@ class MainWindow(QMainWindow):
             self.progress_bar.setValue(100)
 
     def _on_log_from_logger(self, level: str, message: str) -> None:
-        # Called from logging thread – marshal to UI
         self._append_log(level, message)
 
     @Slot(str, str)
