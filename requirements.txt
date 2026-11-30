@@ -1,0 +1,6 @@
+PySide6-Essentials==6.10.3
+playwright==1.55.0
+send2trash==1.8.3
+greenlet==3.5.6
+pyee==13.0.1
+typing_extensions==4.16.0
