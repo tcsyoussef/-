@@ -16,7 +16,7 @@ from youtube_uploader.context import AppContext
 from youtube_uploader.control import RunControl
 from youtube_uploader.database import Database
 from youtube_uploader.hashing import sha256_file
-from youtube_uploader.logging_setup import configure
+from youtube_uploader.logging_setup import close_file_logs, configure
 from youtube_uploader.models import Settings, UploadResult
 from youtube_uploader.orchestrator import Orchestrator
 from youtube_uploader.queue_view import build_queue, count_detected, count_remaining
@@ -404,6 +404,7 @@ def check_gui(tmp: Path | None = None) -> None:
             reloaded.worker.shutdown()
             reloaded.worker.wait(8000)
     ctx.db.close()
+    close_file_logs()
 
 
 def sha256_file_bytes(payload: bytes) -> str:
@@ -432,24 +433,27 @@ def run() -> tuple[int, str]:
     lines: list[str] = []
     failed = 0
     with tempfile.TemporaryDirectory(prefix="yta-selftest-") as temporary:
-        for name, function in CHECKS:
-            try:
-                if function in {
-                    check_scanner,
-                    check_safety_matrix,
-                    check_recovery_keeps_file,
-                    check_upload_outcomes,
-                    check_chrome_crash_does_not_retry,
-                    check_queue_and_sequence,
-                    check_settings_roundtrip,
-                    check_gui,
-                }:
-                    function(Path(temporary))
-                else:
-                    function()
-                lines.append(f"PASS {name}")
-            except Exception as exc:
-                failed += 1
-                lines.append(f"FAIL {name}: {type(exc).__name__}: {exc}")
+        try:
+            for name, function in CHECKS:
+                try:
+                    if function in {
+                        check_scanner,
+                        check_safety_matrix,
+                        check_recovery_keeps_file,
+                        check_upload_outcomes,
+                        check_chrome_crash_does_not_retry,
+                        check_queue_and_sequence,
+                        check_settings_roundtrip,
+                        check_gui,
+                    }:
+                        function(Path(temporary))
+                    else:
+                        function()
+                    lines.append(f"PASS {name}")
+                except Exception as exc:
+                    failed += 1
+                    lines.append(f"FAIL {name}: {type(exc).__name__}: {exc}")
+        finally:
+            close_file_logs()
     lines.append(f"{len(CHECKS) - failed} passed, {failed} failed")
     return (1 if failed else 0), "\n".join(lines) + "\n"
