@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>YouTube Studio</title>
+</head>
+<body>
+  <div id="app">
+    <h1>YouTube Studio</h1>
+    <button id="create-icon" type="button">Create</button>
+    <div id="create-menu" style="display:none">
+      <button id="text-item-0" type="button">Upload videos</button>
+    </div>
+    <div id="upload-dialog" style="display:none">
+      <input id="file-input" type="file" />
+      <div id="title-textarea"><div id="textbox" contenteditable="true"></div></div>
+      <div id="description-textarea"><div id="textbox" contenteditable="true"></div></div>
+      <label><input type="radio" name="kids" id="made-for-kids" value="yes" /> Yes, it's made for kids</label>
+      <label><input type="radio" name="kids" id="not-made-for-kids" value="no" /> No, it's not made for kids</label>
+      <div id="progress-label">Waiting for file</div>
+      <button id="next-button" type="button" disabled>Next</button>
+      <div id="visibility" style="display:none">
+        <label><input type="radio" name="vis" id="private-radio-button" /> Private</label>
+        <label><input type="radio" name="vis" id="unlisted-radio-button" /> Unlisted</label>
+        <label><input type="radio" name="vis" id="public-radio-button" /> Public</label>
+        <button id="done-button" type="button" disabled>Publish</button>
+      </div>
+      <div id="confirmation" style="display:none"></div>
+    </div>
+  </div>
+  <script>
+    const mode = new URLSearchParams(location.search).get("mode") || "ok";
+    let step = "details";
+    let percent = 0;
+    const fileInput = document.getElementById("file-input");
+    const nextButton = document.getElementById("next-button");
+    const doneButton = document.getElementById("done-button");
+
+    document.getElementById("create-icon").addEventListener("click", () => {
+      document.getElementById("create-menu").style.display = "block";
+    });
+    document.getElementById("text-item-0").addEventListener("click", () => {
+      document.getElementById("upload-dialog").style.display = "block";
+    });
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      const title = document.querySelector("#title-textarea #textbox");
+      if (title && !title.textContent) {
+        title.textContent = file.name;
+      }
+      if (mode === "fail") {
+        document.getElementById("progress-label").textContent = "Upload failed";
+        refresh();
+        return;
+      }
+      document.getElementById("progress-label").textContent = "Uploading 0%";
+      const timer = setInterval(() => {
+        percent = Math.min(100, percent + 25);
+        const label = document.getElementById("progress-label");
+        label.textContent = percent < 100 ? ("Uploading " + percent + "%") : "Upload complete";
+        if (percent >= 100) {
+          clearInterval(timer);
+        }
+        refresh();
+      }, 100);
+      refresh();
+    });
+
+    function kidsChosen() {
+      return document.getElementById("not-made-for-kids").checked || document.getElementById("made-for-kids").checked;
+    }
+    function visibilityChosen() {
+      return document.getElementById("private-radio-button").checked
+        || document.getElementById("unlisted-radio-button").checked
+        || document.getElementById("public-radio-button").checked;
+    }
+    function refresh() {
+      const fileOk = fileInput.files.length > 0;
+      if (step === "details") {
+        nextButton.disabled = !(fileOk && kidsChosen());
+      } else if (step !== "visibility") {
+        nextButton.disabled = false;
+      }
+      doneButton.textContent = document.getElementById("private-radio-button").checked ? "Save" : "Publish";
+      doneButton.disabled = !(percent >= 100 && visibilityChosen());
+    }
+    ["not-made-for-kids", "made-for-kids", "private-radio-button", "unlisted-radio-button", "public-radio-button"]
+      .forEach((id) => document.getElementById(id).addEventListener("change", refresh));
+
+    nextButton.addEventListener("click", () => {
+      if (step === "details") {
+        step = "elements";
+      } else if (step === "elements") {
+        step = "checks";
+      } else if (step === "checks") {
+        step = "visibility";
+        document.getElementById("visibility").style.display = "block";
+        nextButton.style.display = "none";
+      }
+      refresh();
+    });
+
+    doneButton.addEventListener("click", () => {
+      const title = document.querySelector("#title-textarea #textbox").innerText;
+      const description = document.querySelector("#description-textarea #textbox").innerText;
+      const visibility = document.getElementById("public-radio-button").checked
+        ? "public"
+        : document.getElementById("unlisted-radio-button").checked
+          ? "unlisted"
+          : "private";
+      window.__result = {
+        title,
+        description,
+        visibility,
+        kids: document.getElementById("made-for-kids").checked ? "yes" : "no",
+      };
+      const box = document.getElementById("confirmation");
+      box.style.display = "block";
+      const link = '<a href="https://youtu.be/abcdefghijk">https://youtu.be/abcdefghijk</a>';
+      if (mode === "unverified") {
+        box.innerHTML = link + "<p>Still working</p>";
+        return;
+      }
+      if (mode === "processing") {
+        box.innerHTML = '<ytcp-uploads-still-processing-dialog><p>Processing will continue</p></ytcp-uploads-still-processing-dialog>' + link;
+        return;
+      }
+      const phrase = visibility === "private" ? "Video saved as private" : "Video published";
+      box.innerHTML = "<p>" + phrase + "</p>" + link;
+    });
+  </script>
+</body>
+</html>

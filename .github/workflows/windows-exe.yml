@@ -1,0 +1,58 @@
+name: Windows EXE
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          python -m playwright install chromium
+
+      - name: Test
+        run: python -m pytest
+
+      - name: Icon
+        run: python tools/make_icon.py
+
+      - name: Build executable
+        run: python -m PyInstaller --noconfirm --clean YouTubeAutoUploader.spec
+
+      - name: Self-test the executable without Python on PATH
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          Remove-Item .\selftest-report.txt, .\dist\selftest-report.txt -ErrorAction SilentlyContinue
+          # PowerShell 7 does not wait for a windowed program unless Start-Process -Wait is used.
+          $proc = Start-Process -FilePath (Resolve-Path .\dist\YouTubeAutoUploader.exe) `
+            -ArgumentList "--self-test" `
+            -WorkingDirectory (Get-Location).Path `
+            -Wait -PassThru
+          $report = @(".\selftest-report.txt", ".\dist\selftest-report.txt") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $report) {
+            Write-Error "YouTubeAutoUploader.exe did not write a self-test report (exit $($proc.ExitCode))."
+            exit 1
+          }
+          Get-Content $report
+          $text = Get-Content $report -Raw
+          if ($proc.ExitCode -ne 0 -or $text -notmatch "0 failed") {
+            exit 1
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YouTubeAutoUploader-windows
+          path: dist/YouTubeAutoUploader.exe
+          if-no-files-found: error
