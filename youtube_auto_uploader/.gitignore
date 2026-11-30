@@ -1,0 +1,15 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+release/
+*.spec.bak
+.pytest_cache/
+.mypy_cache/
+*.log
+settings.json
+upload_history.db
+chrome_profile/
