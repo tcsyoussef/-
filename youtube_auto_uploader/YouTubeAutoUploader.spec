@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for YouTube Auto Uploader (build on Windows)."""
+"""PyInstaller spec – lean Windows one-file EXE."""
 
 from pathlib import Path
 
@@ -9,13 +9,12 @@ block_cipher = None
 root = Path(SPECPATH)
 
 playwright_datas, playwright_binaries, playwright_hidden = collect_all("playwright")
-pyside_datas, pyside_binaries, pyside_hidden = collect_all("PySide6")
 
 a = Analysis(
     [str(root / "main.py")],
     pathex=[str(root)],
-    binaries=playwright_binaries + pyside_binaries,
-    datas=playwright_datas + pyside_datas + collect_data_files("app"),
+    binaries=playwright_binaries,
+    datas=playwright_datas + collect_data_files("app"),
     hiddenimports=[
         "PySide6.QtCore",
         "PySide6.QtGui",
@@ -36,8 +35,7 @@ a = Analysis(
         "app.ui.main_window",
         "app.ui.styles",
     ]
-    + playwright_hidden
-    + pyside_hidden,
+    + playwright_hidden,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -45,16 +43,43 @@ a = Analysis(
         "PySide6.QtWebEngine",
         "PySide6.QtWebEngineCore",
         "PySide6.QtWebEngineWidgets",
+        "PySide6.QtWebEngineQuick",
         "PySide6.Qt3DCore",
         "PySide6.Qt3DRender",
+        "PySide6.Qt3DInput",
+        "PySide6.Qt3DLogic",
+        "PySide6.Qt3DAnimation",
+        "PySide6.Qt3DExtras",
         "PySide6.QtBluetooth",
         "PySide6.QtMultimedia",
+        "PySide6.QtMultimediaWidgets",
         "PySide6.QtLocation",
+        "PySide6.QtPositioning",
         "PySide6.QtSensors",
         "PySide6.QtPdf",
+        "PySide6.QtPdfWidgets",
+        "PySide6.QtNfc",
+        "PySide6.QtSerialPort",
+        "PySide6.QtSerialBus",
+        "PySide6.QtTextToSpeech",
+        "PySide6.QtRemoteObjects",
+        "PySide6.QtCharts",
+        "PySide6.QtDataVisualization",
+        "PySide6.QtGraphs",
+        "PySide6.QtQuick",
+        "PySide6.QtQuick3D",
+        "PySide6.QtQuickWidgets",
+        "PySide6.QtQml",
+        "PySide6.QtTest",
+        "PySide6.QtDesigner",
+        "PySide6.QtUiTools",
         "tkinter",
         "matplotlib",
         "numpy",
+        "scipy",
+        "pandas",
+        "PIL",
+        "IPython",
     ],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
