@@ -1,0 +1,55 @@
+name: Build YouTube Auto Uploader EXE
+
+on:
+  push:
+    paths:
+      - "youtube_auto_uploader/**"
+      - ".github/workflows/build-youtube-uploader.yml"
+  pull_request:
+    paths:
+      - "youtube_auto_uploader/**"
+      - ".github/workflows/build-youtube-uploader.yml"
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: youtube_auto_uploader
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          python -m playwright install chromium
+
+      - name: Run unit tests
+        working-directory: youtube_auto_uploader
+        run: python -m unittest tests.test_core -v
+
+      - name: Build EXE
+        working-directory: youtube_auto_uploader
+        run: python -m PyInstaller --noconfirm --clean YouTubeAutoUploader.spec
+
+      - name: Prepare release folder
+        working-directory: youtube_auto_uploader
+        run: |
+          mkdir release
+          copy dist\YouTubeAutoUploader.exe release\
+          copy README.md release\
+          copy FIRST_RUN.txt release\
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: YouTubeAutoUploader-Windows
+          path: |
+            youtube_auto_uploader/dist/YouTubeAutoUploader.exe
+            youtube_auto_uploader/release/
+          if-no-files-found: error
