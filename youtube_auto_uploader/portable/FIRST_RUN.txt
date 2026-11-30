@@ -1,0 +1,22 @@
+YouTube Auto Uploader – First Run
+=================================
+
+1. Make sure Google Chrome is installed.
+2. Put your videos in:  D:\movie\1\appaut
+   (or click Browse in the app to choose another folder)
+3. Double-click YouTubeAutoUploader.exe
+4. Enter your General Title and General Description.
+   You can use {filename} – it will be replaced with each video's name.
+5. Click "Open YouTube Studio" and sign in to your YouTube account
+   in the Chrome window that opens. Do this once; the app remembers
+   your login (it never asks for or stores your password).
+6. Click "Start Upload" (or "Upload Next Video").
+7. Watch the status. The file is deleted from the folder ONLY after
+   YouTube confirms the video is published (if auto-delete is on).
+
+Tips
+----
+- Check "Automatic sequential uploading" to process the whole folder.
+- Uncheck "Delete local file after verified publish" to keep originals.
+- Logs are saved under: %LOCALAPPDATA%\YouTubeAutoUploader\logs\
+- Upload history DB: %LOCALAPPDATA%\YouTubeAutoUploader\upload_history.db
